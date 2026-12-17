@@ -84,8 +84,17 @@ the consumer index.
   block has all 40 DIO words aligned with its analog frames. Do not sample DIO
   in the DMA callback or main loop.
 - **Protocol v6 appends the DIO trailer after the analog payload** and covers
-  all 1440 payload bytes with the table-driven CRC. Keep the 1472-byte static
-  assert and host/tools support for v1-v6.
+  all 1440 payload bytes with the table-driven CRC. Keep the exact 1472-byte
+  static assert and host/tools support for v1-v6.
+- **V6-01 conditional alignment risk (v0.2.1 known limitation):** DIO slot
+  indexing advances on every trigger independently of ADC DMA half acceptance;
+  a missed/delayed `SWSTART` can silently misalign analog/DIO or ADC1/ADC3
+  frames without a duplicate-half `ADC sync` fault. Normal 36 MHz bench
+  captures are clean; see `docs/V6_ALIGNMENT_INVESTIGATION.md` for evidence
+  and the proposed future guard.
+- **Serial console RX pacing:** fast unpaced scripted serial writes at 115200
+  can drop characters because RX is single-byte interrupt with blocking echo;
+  pace commands (~2 ms/char). UDP streaming/recording is unaffected.
 
 ## Status LEDs
 

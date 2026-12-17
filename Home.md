@@ -84,7 +84,10 @@ canonical documentation in the repository.
 
 ## Project status
 
-Working prototype, hardware-verified on two NUCLEO-F746ZG boards. Host tests
-cover the Python core, CLI, simulator and offscreen GUI (`python -m pytest
-host\tests`). This wiki summarizes behavior; the OpenSpec specs and `AGENTS.md`
-are the source of truth for implementation details.
+Working prototype, hardware-verified on two NUCLEO-F746ZG boards. Current
+public maintenance release is **v0.2.1** (protocol v6 wire format unchanged).
+Host tests cover the Python core, CLI, simulator and offscreen GUI (`python -m
+pytest host\tests`, 166 tests). This wiki summarizes behavior; the OpenSpec
+specs and `AGENTS.md` are the source of truth for implementation details;
+v0.2.1 known limitations (V6-01 conditional alignment risk and serial RX
+pacing) are documented in the release notes and Host Application page.

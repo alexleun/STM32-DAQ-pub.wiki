@@ -18,7 +18,7 @@ Packaging (portable folder + ZIP):
 python host\packaging\build.py
 ```
 
-Output is `dist\STM32-DAQ-0.2.0-win64\` with `STM32-DAQ.exe`, `daq.exe`,
+Output is `dist\STM32-DAQ-0.2.1-win64\` with `STM32-DAQ.exe`, `daq.exe`,
 `README.txt` and docs. `Demo` in the toolbar runs the in-process simulator, so
 the UI works without hardware.
 
@@ -46,8 +46,11 @@ the UI works without hardware.
   clock-fault warning; offsets appear in the status bar and `meta.json`.
 - **Tools** menu: channel scaling, temperature offset, PA4 signal generator,
   and a modeless **Digital I/O** dialog for DIO0-DIO15.
-- **Status bar** (`pps`, `lost`, `invalid`, `skip`, `rate`, `clock`, `offset`,
-  `dio`, `vref`, `temp`, `phy`, `rec`) always shows the active board's state.
+- **Status bar** (`pps`, `lost`, `gap`, `invalid`, `skip`, `rate`, `clock`,
+  `offset`, `dio`, `vref`, `temp`, `phy`, `rec`) always shows the active
+  board's state. `lost` is the UDP sequence-gap count; `gap` shows
+  `sync_tick` acquisition-timeline discontinuities (`+?N` = unknown) with
+  missing frames/restarts in its tooltip.
 
 Capture files: a session folder contains `data.csv`, `meta.json` (data
 dictionary: channel names, units, logged flags, firmware, wall-clock anchor,
@@ -55,7 +58,21 @@ clock metadata) and `events.log`. Keep `meta.json` with the CSV; CSV columns
 are `time_s, sequence, frame, tick,` then logged channels in `HELLO` order.
 For protocol v6 a `DIO` column is appended as four lowercase hex digits, and
 `meta.json` adds `dio={bits:16, pins:"PE0-PE15", column:"DIO", encoding:"hex4"}`;
-v4/v5 captures keep their existing columns and metadata.
+v4/v5 captures keep their existing columns and metadata. `meta.json` `counts`
+also includes additive `sync_gaps`, `missing_frames`, `timeline_unknown` and
+`timeline_restarts`, with corresponding timeline events in `events.log`.
+
+### Known limitations (v0.2.1)
+
+- **V6-01 conditional data-alignment risk:** an ignored/delayed ADC `SWSTART`
+  can shift analog/DIO frames without the existing duplicate-half `ADC sync`
+  fault; see the repository's `docs/V6_ALIGNMENT_INVESTIGATION.md`. Normal
+  36 MHz bench captures are clean; no acquisition-core change was made in
+  v0.2.1.
+- **UART RX pacing:** the serial console's single-byte interrupt RX with
+  blocking echo can drop characters on very fast unpaced scripted writes;
+  send at normal terminal pace or pace automated commands (~2 ms/char).
+  UDP streaming and recording are unaffected.
 
 ## Shared clock and multi-board
 

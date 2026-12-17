@@ -23,7 +23,7 @@ Commands are ASCII, case-insensitive, with optional `\r\n`/`\n`.
 |---|---|
 | `START [<port>]` | `OK START <ip>:<port>`; starts streaming to sender on 5001 or given port. Refused while link down (`ERR LINK DOWN`) or bad port (`ERR PORT`). A new START replaces the destination. |
 | `STOP` | `OK STOP`; stops streaming within one packet. |
-| `STATUS` | `STATUS link=<up/down> stream=<on/off> tx=<n> skip=<n> channels=<n> rate=<hz> port=<port> clock=<role> tick=<n> fault=<none/sync-clock/acq>` |
+| `STATUS` | `STATUS link=<up/down> stream=<on/off> tx=<n> skip=<n> test_skip=<n> pbuf_alloc_fail=<n> udp_send_fail=<n> link_unavailable=<n> channels=<n> rate=<hz> port=<port> clock=<role> tick=<n> fault=<none/sync-clock/acq>`; legacy `skip` preserves its original meaning and excludes separately reported `link_unavailable` |
 | `HELLO` / `INFO` | Identity line + one `CH <index> <name> <unit> <scale_uv>` per channel + `CHEND` |
 | `RATE <hz>` | Select trigger rate `10000`, `5000`, `2000`, `1000`. Refused while streaming (`ERR RATE BUSY`), on a slave (`ERR RATE (the master owns the rate)`), or bad value. |
 | `SYNC ...` | Shared clock: `status`, `role <standalone\|master\|slave>`, `arm`, `rate <hz>` |
@@ -90,10 +90,13 @@ trailer, little-endian.
 | 1 (legacy) | 5 | 64 | 640 B | 668 B |
 
 All fit below the Ethernet MTU, so there is no IP fragmentation (v6 is the
-maximum single UDP payload under a 1500-byte IPv4 MTU). Hosts should read
-`version`, `header_len`, `channels` and `frames` from each header rather than
-assuming a fixed layout. The shipped host and tools accept versions 1 to 6; a
-parser written only for v5 must add the DIO trailer.
+maximum single UDP payload under a 1500-byte IPv4 MTU; there is no margin for
+IP options or reduced-MTU encapsulation). Hosts should read `version`,
+`header_len`, `channels` and `frames` from each header rather than assuming a
+fixed layout. The shipped host and tools accept versions 1 to 6 and require
+the datagram length to equal `header_len + payload_bytes` exactly (truncated
+and oversized/trailing-byte datagrams are rejected); a parser written only for
+v5 must add the DIO trailer.
 
 ### Header
 
@@ -139,7 +142,10 @@ bytes in v6, including the DIO trailer).
 frame is `sync_tick - frames + 1`. Consecutive blocks differ by `frames`.
 The 32-bit counter is free-running (wraps after ~119 h at 10 kHz) and is not
 reset by `SYNC`; map a slave onto the master axis with
-`tick + offset (mod 2^32)` where `offset = master_tick - slave_tick`.
+`tick + offset (mod 2^32)` where `offset = master_tick - slave_tick`. The host
+also detects `sync_tick` discontinuities as acquisition-timeline events
+separate from the UDP sequence-gap `lost` counter, handling 32-bit wraparound,
+explicit restarts and unknown cases distinctly (v0.2.1).
 
 - Trigger: 10 kHz default; `RATE` selects 10000/5000/2000/1000 Hz.
 - Block rate = rate / 40 (250/s at 10 kHz); 17 analog channels = 170 kSPS aggregate.
