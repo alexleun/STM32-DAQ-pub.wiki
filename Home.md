@@ -29,12 +29,15 @@ canonical documentation in the repository.
   at 12 bits on every **10 kHz** trigger — **170 kSPS aggregate**.
 - ADC1 and ADC3 are paired and merged into **40-frame blocks**, with a 32-block
   SPSC ring and explicit drop accounting.
-- Streams **250 UDP packets/s** (1392 B each, protocol v5) with sequence number,
-  board timestamp, shared-clock `sync_tick` and CRC-16/CCITT.
+- Streams **250 UDP packets/s** (1472 B each, protocol v6) with sequence number,
+  board timestamp, shared-clock `sync_tick`, 16-bit DIO trailer and CRC-16/CCITT.
 - Aligns boards with a **wired shared clock** (10 kHz CLK on PA0, SYNC pulse on
   PF14), with master/slave roles and sub-5 µs residual skew on the bench.
 - Provides a **16-bit digital I/O port** on GPIOE PE0-PE15 (`DIO0`-`DIO15`),
   3.3 V CMOS, with per-line direction, output latch, pull mode and pin readback.
+- Captures all 16 DIO bits **synchronously on every 10 kHz trigger** in protocol
+  v6 and streams them with the analog samples (host `DIO` CSV column and live
+  **Digital inputs** dock).
 - Generates a **test waveform on PA4** (DAC1): sine, triangle, ramp, square, saw
   or DC, 1 Hz-10 kHz, off after reset.
 - Runs **bare-metal LwIP (`NO_SYS=1`)** on the on-board LAN8742A PHY; no RTOS.
@@ -59,7 +62,7 @@ canonical documentation in the repository.
 | Host IPv4 | `192.168.1.106/24` static on the wired NIC |
 | UDP ports | control `5000`, data `5001` (selectable per `START`) |
 | Analog inputs | A0-A14, VREFINT, temperature |
-| Digital I/O | DIO0-DIO15 = PE0-PE15, 3.3 V only |
+| Digital I/O | DIO0-DIO15 = PE0-PE15, 3.3 V only; synchronously sampled in v6 |
 | Bench stimulus | PA4 = DAC1_OUT1 signal generator |
 | Shared clock | CLK = PA0, SYNC = PF14, common GND |
 

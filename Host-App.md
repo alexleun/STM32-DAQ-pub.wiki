@@ -18,7 +18,7 @@ Packaging (portable folder + ZIP):
 python host\packaging\build.py
 ```
 
-Output is `dist\STM32-DAQ-0.1.0-win64\` with `STM32-DAQ.exe`, `daq.exe`,
+Output is `dist\STM32-DAQ-0.2.0-win64\` with `STM32-DAQ.exe`, `daq.exe`,
 `README.txt` and docs. `Demo` in the toolbar runs the in-process simulator, so
 the UI works without hardware.
 
@@ -32,6 +32,9 @@ the UI works without hardware.
 - **Numeric values** panel with default ratiometric voltage, optional
   per-channel scaling/unit/decimals, and temperature in °C with a persisted
   offset.
+- **Digital inputs** dock showing D0-D15 and the 4-digit hex DIO word from the
+  active board's latest v6 frame; follows board switches, reports unavailable
+  for legacy v4/v5 streams, and is restorable from **View**.
 - **Console** pane running the same interpreter commands as the CLI; hide and
   restore panels from **View**.
 - **Recording** to CSV + `meta.json` + `events.log`, with marker text and
@@ -50,6 +53,9 @@ Capture files: a session folder contains `data.csv`, `meta.json` (data
 dictionary: channel names, units, logged flags, firmware, wall-clock anchor,
 clock metadata) and `events.log`. Keep `meta.json` with the CSV; CSV columns
 are `time_s, sequence, frame, tick,` then logged channels in `HELLO` order.
+For protocol v6 a `DIO` column is appended as four lowercase hex digits, and
+`meta.json` adds `dio={bits:16, pins:"PE0-PE15", column:"DIO", encoding:"hex4"}`;
+v4/v5 captures keep their existing columns and metadata.
 
 ## Shared clock and multi-board
 
@@ -61,8 +67,8 @@ Two boards wired CLK/SYNC/GND can sample on the same instants:
    its next trigger, reads all latched trigger counts and computes
    `offset = master_tick - slave_tick`.
 3. Status shows `clock=<role> tick=<n>` and `offset=<n>`. With a shared clock,
-   each v5 CSV has a `tick` column; adding `offset_ticks` maps a slave row onto
-   the master axis.
+   each v5/v6 CSV has a `tick` column; adding `offset_ticks` maps a slave row
+   onto the master axis.
 
 A slave losing CLK shows a red `clock=` chip, its tab gains `!` and the
 console reports `FAULT: SYNC CLOCK`; other boards keep running. Reconnect the
@@ -80,7 +86,8 @@ wire and reset the board to clear the fault.
   board errors leave it open with refreshed state.
 - **Status bar `dio`**: active board's `dio dir=... out=... in=... pull=...`,
   updated by polling and immediately after dialog changes; `dio=-` when no
-  board or old firmware.
+  board or old firmware. The configuration status bar is separate from the
+  **Digital inputs** dock, which shows the synchronous v6 stream samples.
 
 ## CLI reference
 

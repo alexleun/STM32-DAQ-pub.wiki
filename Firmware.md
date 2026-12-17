@@ -20,15 +20,17 @@ ADC3 9 ranks ──► DMA2 Stream 1 (priority 5) ─┤
                     32-block SPSC ring (drop-newest)
                                              │
                                              ▼
-       App_Loop() drains up to 4 blocks ──► 32-byte v5 header + payload
+       App_Loop() drains up to 4 blocks ──► 32-byte v6 header + 1440 B payload
                                              │
                                              ▼
                                 UDP / LwIP (NO_SYS=1) / LAN8742A
 ```
 
-Each block is **40 frames × 17 channels × uint16 = 1360 B**; protocol v5 adds
-a 32-byte header (total **1392 B**). A ring overflow discards the newest block
-and increments `dropped`; the producer never moves the consumer index.
+Each block is **40 frames × 17 analog channels × uint16 = 1360 B** plus a
+version-6 **80-byte DIO trailer** (40 little-endian `uint16` words, one per
+frame); the 32-byte header brings the datagram to **1472 B**. A ring overflow
+discards the newest block and increments `dropped`; the producer never moves
+the consumer index.
 
 ## Application modules
 
@@ -38,7 +40,7 @@ and increments `dropped`; the producer never moves the consumer index.
 | `App/Src/acq.c` | Trigger source, ADC DMA callbacks, pair/merge/unrolled channel map, ring publication, fault detection |
 | `App/Src/acq_ring.c` | Lock-free single-producer/single-consumer ring |
 | `App/Src/clock_sync.c` | Clock roles, free-running 32-bit trigger tick, CLK PWM, SYNC pulse/latch, EXTI triggers, clock-loss fault |
-| `App/Src/net_udp.c` | UDP control plane (`udp_recv_cb`), v5 data packet builder/CRC, HELLO builder, stats |
+| `App/Src/net_udp.c` | UDP control plane (`udp_recv_cb`), v6 data packet builder/CRC, HELLO builder, stats |
 | `App/Src/sig_gen.c` | PA4 DAC table + TIM6/DMA waveform generator and `SIG` command parser |
 | `App/Src/dio.c` | GPIOE 16-bit digital I/O, safe state, pin sampling and `DIO` command parser |
 | `App/Src/ui.c` | LED state machine, serial banner/dashboard, line-based console, B1 handling, `USART3_IRQHandler` |
@@ -75,6 +77,15 @@ and increments `dropped`; the producer never moves the consumer index.
   generator output is off after reset and clips near the rails.
 - **GPIOE PE0-PE15 is the digital I/O port.** Boot state is all inputs with
   pull-down; `dio.c` writes the latch before switching a pin to output.
+- **Synchronous DIO sampling is in the trigger ISR.** `Acq_TriggerFromISR()`
+  reads `GPIOE->IDR` into the double-buffered slot matching the ADC1/ADC3 DMA
+  half. `Acq_Start()` seeds frame 0 for the initial conversion started by
+  `HAL_ADC_Start_DMA()` and starts the trigger index at 1, so every published
+  block has all 40 DIO words aligned with its analog frames. Do not sample DIO
+  in the DMA callback or main loop.
+- **Protocol v6 appends the DIO trailer after the analog payload** and covers
+  all 1440 payload bytes with the table-driven CRC. Keep the 1472-byte static
+  assert and host/tools support for v1-v6.
 
 ## Status LEDs
 

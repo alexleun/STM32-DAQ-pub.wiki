@@ -59,8 +59,28 @@ hex digits.
 
 Any invalid command, mask or pull value returns `ERR DIO` and leaves direction,
 latch and pull unchanged. `DIO` commands are accepted while streaming and do
-not disturb the sample stream; digital inputs are read on demand and are not
-part of the analog sample packet.
+not disturb the sample stream; `DIO READ` returns an on-demand pin sample.
+
+## Synchronous capture (protocol v6)
+
+Protocol v6 samples all 16 DIO pins on every 10 kHz acquisition trigger and
+sends them in the same block as the analog samples: after the 1360-byte analog
+payload comes an 80-byte trailer of 40 little-endian `uint16` words, one per
+frame, bit N = DIO<N>/PE<N>. The CRC covers all 1440 payload bytes (1472-byte
+datagram), and `HELLO` reports `proto=6` and `dio=16`. The sampled word reflects
+the physical pin level, including output readback and input pulls.
+
+Host side:
+
+- `SampleBlock.dio` is a tuple of 40 16-bit words for v6 (`None` for v1-v5).
+- A v6 recording appends a `DIO` CSV column (four lowercase hex digits) after
+  the selected analog columns and adds `dio={bits:16, pins:"PE0-PE15",
+  column:"DIO", encoding:"hex4"}` to `meta.json`; v4/v5 files are unchanged.
+- The main window has a **Digital inputs** dock showing D0-D15 and the hex DIO
+  word from the active board's latest frame, restorable from **View**; legacy
+  streams report synchronous capture as unavailable.
+- The simulator emits v6 DIO words reflecting its modeled outputs and injected
+  inputs; `tools/udp_receiver.py` validates the trailer and prints `last DIO`.
 
 Example:
 
@@ -132,6 +152,11 @@ refusal. The simulator models the port for demo mode and tests
   (`0000`).
 - 10 s stream while toggling `OUT`/`DIR`/`PULL`/`READ` every 20 ms: 2,499
   packets, 0 invalid, 0 sequence gaps, 0 board drops.
+- Synchronous v6 loopback (PE0→PE8, 2026-12-17): toggling `DIO OUT` while
+  streaming produced clean `0000`/`0101` DIO runs in the recorded CSV at
+  contiguous ticks, with 0 invalid packets and 0 drops; see the archived
+  `add-sync-digital-capture` change for details.
 
-Related specs: `openspec/specs/daq-digital-io/spec.md` and the DIO additions
-to `daq-streaming`, `daq-status-ui` and `daq-host-app`.
+Related specs: `openspec/specs/daq-digital-io/spec.md` and the DIO/streaming
+additions to `daq-acquisition`, `daq-streaming`, `daq-capture-session` and
+`daq-host-app`.

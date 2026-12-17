@@ -83,7 +83,7 @@ offset = int(sm["latched"]) - int(ss["latched"])
   board's latched count; status shows `clock=<role> tick=<n>` and
   `offset=<n>`. If a board did not latch a fresh epoch, the arm fails and
   names the board without claiming alignment.
-- Recordings include a `tick` column in every v5 CSV row and a `clock` object
+- Recordings include a `tick` column in every v5/v6 CSV row and a `clock` object
   in `meta.json` (role, master address, armed flag, latched tick,
   `offset_ticks`). Add `offset_ticks` to a slave row's `tick` to align it with
   the master.

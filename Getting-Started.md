@@ -94,9 +94,11 @@ daq ui
 Click **Demo** in the toolbar to run the built-in simulator with no hardware.
 With a board connected, type/scan its address, press **Connect**, then
 **Start** and **Record**. The **Tools** menu has Channel scaling, Temperature
-offset, Signal generator and **Digital I/O**. The status bar shows DIO state
-for the active board alongside `pps`, `lost`, `invalid`, `clock`, `vref`,
-`temp`, `phy` and `rec`.
+offset, Signal generator and **Digital I/O**. The restorable **Digital inputs**
+dock shows the live v6 D0-D15 levels and DIO word, and v6 captures include a
+`DIO` CSV column. The status bar shows DIO configuration state for the active
+board alongside `pps`, `lost`, `invalid`, `clock`, `vref`, `temp`, `phy` and
+`rec`.
 
 CLI examples:
 

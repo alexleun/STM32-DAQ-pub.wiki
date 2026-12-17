@@ -34,7 +34,7 @@ Commands are ASCII, case-insensitive, with optional `\r\n`/`\n`.
 HELLO reply shape:
 
 ```text
-HELLO stm32-daq fw=1.0.0 proto=5 ch=17 frames=40 rate=10000 board=192.168.1.51 clock=standalone up=123s
+HELLO stm32-daq fw=1.0.0 proto=6 ch=17 frames=40 rate=10000 dio=16 board=192.168.1.51 clock=standalone up=123s
 CH 0 A0 V 811
 ...
 CH 15 VREF V 811
@@ -45,6 +45,8 @@ CHEND
 The scale is the nominal µV/count (`811` = VDDA/4095 at 3.32 V); for absolute
 volts apply the VREFINT ratiometric correction. The channel count and
 descriptor order match the packet payload, so hosts do not hard-code a layout.
+`proto=6` and `dio=16` advertise synchronous digital capture; the `CH`
+descriptors still cover only the 17 analog channels.
 
 ### Shared clock commands
 
@@ -73,43 +75,47 @@ digits. Invalid syntax/arguments return `ERR DIO` and change nothing.
 `DIO` commands work while streaming and do not stop, restart or renumber the
 sample stream. See [Digital I/O](Digital-IO).
 
-## Data packet (protocol v5)
+## Data packet (protocol v6)
 
-One UDP datagram = one 40-frame × 17-channel block, little-endian.
+One UDP datagram = one 40-frame × 17-analog-channel block plus a 40-word DIO
+trailer, little-endian.
 
-| Version | Channels | Frames | Payload | Datagram |
+| Version | Analog channels | Frames | Payload | Datagram |
 |---|---:|---:|---:|---:|
-| 5 (current) | 17 | 40 | 1360 B | 1392 B |
-| 4 | 17 | 40 | 1360 B | 1388 B |
-| 3 | 11 | 64 | 1408 B | 1436 B |
-| 2 | 8 | 64 | 1024 B | 1052 B |
-| 1 | 5 | 64 | 640 B | 668 B |
+| 6 (current) | 17 + 16 DIO bits/frame | 40 | 1440 B (1360 analog + 80 DIO) | 1472 B |
+| 5 (legacy) | 17 | 40 | 1360 B | 1392 B |
+| 4 (legacy) | 17 | 40 | 1360 B | 1388 B |
+| 3 (legacy) | 11 | 64 | 1408 B | 1436 B |
+| 2 (legacy) | 8 | 64 | 1024 B | 1052 B |
+| 1 (legacy) | 5 | 64 | 640 B | 668 B |
 
-All fit below the Ethernet MTU, so there is no IP fragmentation. Hosts should
-read `version`, `header_len`, `channels` and `frames` from each header rather
-than assuming a fixed layout.
+All fit below the Ethernet MTU, so there is no IP fragmentation (v6 is the
+maximum single UDP payload under a 1500-byte IPv4 MTU). Hosts should read
+`version`, `header_len`, `channels` and `frames` from each header rather than
+assuming a fixed layout. The shipped host and tools accept versions 1 to 6; a
+parser written only for v5 must add the DIO trailer.
 
 ### Header
 
 | Offset | Size | Field | Notes |
 |---:|---:|---|---|
 | 0 | 4 | `magic` | `DAQ1` |
-| 4 | 1 | `version` | 5 current; 4/3/2/1 legacy |
-| 5 | 1 | `header_len` | 32 for v5, 28 for v1-v4 |
+| 4 | 1 | `version` | 6 current; 5/4/3/2/1 legacy |
+| 5 | 1 | `header_len` | 32 for v5/v6, 28 for v1-v4 |
 | 6 | 2 | `flags` | bit 0 stream active, bit 1 tick valid, bits 2-3 role (0 standalone, 1 master, 2 slave) |
 | 8 | 4 | `sequence` | increments per transmitted packet |
 | 12 | 4 | `timestamp_ms` | board uptime when block published |
 | 16 | 4 | `sample_rate_hz` | per-channel rate |
-| 20 | 2 | `channels` | 17 (v4/v5), 11 (v3), 8 (v2), 5 (v1) |
-| 22 | 2 | `frames` | 40 (v4/v5) or 64 (v1-v3) |
-| 24 | 2 | `payload_bytes` | `frames × channels × 2` |
+| 20 | 2 | `channels` | analog channels: 17 (v4/v5/v6), 11 (v3), 8 (v2), 5 (v1) |
+| 22 | 2 | `frames` | 40 (v4/v5/v6) or 64 (v1-v3) |
+| 24 | 2 | `payload_bytes` | v6: `frames × (channels + 1) × 2`; v1-v5: `frames × channels × 2` |
 | 26 | 2 | `crc16` | CRC-16/CCITT-FALSE over payload |
-| 28 | 4 | `sync_tick` | v5 only: trigger count of block's last frame |
-| 28/32 | n | payload | frame-major interleaved `uint16` samples |
+| 28 | 4 | `sync_tick` | v5/v6: trigger count of block's last frame |
+| 28/32 | n | payload | frame-major interleaved `uint16` samples (+ v6 DIO trailer) |
 
 ### Payload and CRC
 
-Versions 4/5 channel order:
+Versions 4/5/6 analog channel order:
 
 ```text
 A0, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, VREFINT, temperature
@@ -118,8 +124,14 @@ A0, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, VREFINT, temper
 Frame-major: frame 0 all channels, frame 1 all channels, etc.; each sample is
 a right-aligned unsigned 12-bit count stored as `uint16`.
 
+Version 6 appends 40 little-endian `uint16` DIO words after the 1360-byte
+analog payload (80 bytes, total 1440). Trailer word i is the DIO state of frame
+i, bit N = DIO<N>/PE<N>, sampled at the same trigger instant as the analog
+frame. The trailer follows the analog payload, not the per-frame interleave.
+
 CRC is **CRC-16/CCITT-FALSE**: polynomial `0x1021`, initial `0xFFFF`, no
-reflection, no final XOR, over payload only (`payload_bytes` bytes).
+reflection, no final XOR, over the full payload (`payload_bytes` bytes; all 1440
+bytes in v6, including the DIO trailer).
 
 ### Tick semantics and rates
 
@@ -130,8 +142,8 @@ reset by `SYNC`; map a slave onto the master axis with
 `tick + offset (mod 2^32)` where `offset = master_tick - slave_tick`.
 
 - Trigger: 10 kHz default; `RATE` selects 10000/5000/2000/1000 Hz.
-- Block rate = rate / 40 (250/s at 10 kHz); 17 channels = 170 kSPS aggregate.
-- Payload bandwidth at 10 kHz: 1360 × 250 = 340 KB/s.
+- Block rate = rate / 40 (250/s at 10 kHz); 17 analog channels = 170 kSPS aggregate.
+- Payload bandwidth at 10 kHz (v6): 1440 × 250 = 360 KB/s.
 
 ## Host tools
 
@@ -142,6 +154,7 @@ python tools\udp_receiver.py --board 192.168.1.51 --data-port 5002 --seconds 10
 ```
 
 The receiver sends `HELLO` first and labels channels from the board metadata,
-falling back to a built-in layout for older firmware. A single initial
-sequence gap is normal during ARP resolution. For Python code, see
-[Programming](Programming) and `stm32daq.protocol`.
+falling back to a built-in layout for older firmware. It validates the v6 DIO
+trailer and prints the latest DIO word; a single initial sequence gap is normal
+during ARP resolution. For Python code, see [Programming](Programming) and
+`stm32daq.protocol`.

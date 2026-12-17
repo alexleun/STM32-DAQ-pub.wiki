@@ -25,6 +25,8 @@ print(info.names)                  # ('A0', ..., 'VREF', 'TEMP')
 def on_block(block):
     # block.values is frames x channels of raw u16 counts
     print(block.sequence, block.sync_tick, block.role, block.values[-1][:3])
+    if block.dio is not None:          # protocol v6: 40 DIO words
+        print(f"DIO word: 0x{block.dio[-1]:04x}")
 
 client.subscribe(on_block)
 client.start()
@@ -35,7 +37,8 @@ client.close()
 
 `SampleBlock` fields: `sequence`, `timestamp_ms`, `sample_rate_hz`,
 `channels`, `frames`, `values` (frames × channels, counts in `info.names`
-order), `sync_tick` (`None` for v4, last frame's trigger count for v5), `role`.
+order), `sync_tick` (`None` for v4, last frame's trigger count for v5/v6),
+`role`, and `dio` (40 16-bit DIO words for protocol v6, `None` for v1-v5).
 Use `client.snapshot()` for health counters and `client.status()` for the
 board's STATUS fields. Both are safe while streaming.
 
@@ -58,8 +61,9 @@ summary = session.stop()
 ```
 
 A session folder contains `data.csv`, `meta.json` and `events.log`; CSV has
-`time_s, sequence, frame, tick,` then logged channels in `HELLO` order.
-Samples stay raw counts. Keep `meta.json` with the CSV.
+`time_s, sequence, frame, tick,` then logged analog channels in `HELLO` order,
+plus a `DIO` column for protocol v6 (four lowercase hex digits; `meta.json` also
+gets a `dio` object). Samples stay raw counts. Keep `meta.json` with the CSV.
 
 ## Control, generator, DIO and shared clock
 
@@ -102,9 +106,9 @@ client = DaqClient("127.0.0.1", control_port=sim.control_port, data_port=5001)
 ```
 
 `sim.control_port` is the random port when `control_port=0`; call `sim.stop()`
-when done. `python -m stm32daq.sim` runs one standalone. The simulator models
-DIO state and can inject external input levels with `sim.set_dio_inputs(mask,
-value)`.
+when done. `python -m stm32daq.sim` runs one standalone. The simulator emits
+protocol v6 packets with synchronous DIO words, models DIO state and can inject
+external input levels with `sim.set_dio_inputs(mask, value)`.
 
 ## Raw UDP client
 
@@ -115,10 +119,12 @@ A complete dependency-free client is
 1. Send `HELLO\n` to port 5000; parse the identity line, `CH` descriptors and
    `CHEND`.
 2. Bind a local UDP socket, send `START <port>\n`, read datagrams until `STOP`.
-3. Parse the little-endian header (`<4sBBHIIIHHHH` plus `I` for v5
-   `sync_tick`), check magic `DAQ1`, `header_len`, `payload_bytes == frames *
-   channels * 2`, and verify CRC-16/CCITT-FALSE over the payload.
-4. Decode frame-major unsigned 16-bit samples; flags bit 0 stream, bit 1 tick
+3. Parse the little-endian header (`<4sBBHIIIHHHH` plus `I` for v5/v6
+   `sync_tick`), check magic `DAQ1`, `header_len`, the version-specific
+   payload size (`frames * channels * 2`; v6 adds 40 DIO `uint16` = 80 bytes),
+   and verify CRC-16/CCITT-FALSE over the full payload.
+4. Decode frame-major unsigned 16-bit analog samples; for v6 decode the
+   40-word DIO trailer (bit N = DIO<N>/PE<N>); flags bit 0 stream, bit 1 tick
    valid, bits 2-3 role. See [Protocol](Protocol) and the full
    [UDP Protocol doc](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/UDP_PROTOCOL.md).
 
