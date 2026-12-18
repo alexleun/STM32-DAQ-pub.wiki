@@ -60,7 +60,8 @@ The DAQ LAN is normally isolated with no DHCP server:
 host-ip.cmd
 ```
 
-This sets only the wired NIC to `192.168.1.106/24`; Wi-Fi stays on DHCP. The
+This sets only the wired NIC to `192.168.1.106/24`; Wi-Fi stays on DHCP. Any
+free address in `192.168.1.0/24` works (for example `192.168.1.102/24`). The
 board defaults to `192.168.1.50`, reachable by `ping 192.168.1.50`.
 
 ## 4. Capture the UDP stream
@@ -73,8 +74,11 @@ python tools\udp_receiver.py --board 192.168.1.51 --data-port 5002 --seconds 10
 
 Expected: about **250 packets/s**, **10.00 kSPS per channel**, **0 invalid**
 packets, and one initial sequence gap is normal while ARP resolves. If no
-packets arrive, check the Windows firewall for inbound UDP 5001-5010 (the host
-window's network dialog prints the exact rule).
+packets arrive, check the Windows firewall for inbound UDP 5001-5010 for the
+real Python process image (the host window's network dialog prints the exact
+rule; on Windows venvs this is the base `python.exe`, not the
+`.venv\Scripts\python.exe` redirector). See
+[docs/NETWORK_TROUBLESHOOTING.md](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/NETWORK_TROUBLESHOOTING.md).
 
 ## 5. Install and try the host application
 

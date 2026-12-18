@@ -59,7 +59,7 @@ canonical documentation in the repository.
 | Ethernet | LAN8742A, RMII, PHY address 0 |
 | Clock | HSE 8 MHz bypass from ST-LINK MCO / SYSCLK 72 MHz |
 | Board IPv4 | `192.168.1.50/24` default; per-board at build time |
-| Host IPv4 | `192.168.1.106/24` static on the wired NIC |
+| Host IPv4 | `192.168.1.106/24` example static on the wired NIC; any free address in `192.168.1.0/24` works |
 | UDP ports | control `5000`, data `5001` (selectable per `START`) |
 | Analog inputs | A0-A14, VREFINT, temperature |
 | Digital I/O | DIO0-DIO15 = PE0-PE15, 3.3 V only; synchronously sampled in v6 |
@@ -71,6 +71,8 @@ canonical documentation in the repository.
 - [README](https://github.com/alexleun/STM32-DAQ-pub/blob/main/README.md)
 - [Programming Guide](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/PROGRAMMING_GUIDE.md)
 - [Host Application Manual](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/HOST_APP.md)
+- [Network Troubleshooting](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/NETWORK_TROUBLESHOOTING.md)
+- [GUI Performance Benchmarks](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/GUI_PERFORMANCE.md)
 - [UDP Protocol](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/UDP_PROTOCOL.md)
 - [Pinout and Clock Tree](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/PINOUT.md)
 - [ADC Configuration](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/ADC_CONFIG.md)
@@ -85,9 +87,11 @@ canonical documentation in the repository.
 ## Project status
 
 Working prototype, hardware-verified on two NUCLEO-F746ZG boards. Current
-public maintenance release is **v0.2.1** (protocol v6 wire format unchanged).
-Host tests cover the Python core, CLI, simulator and offscreen GUI (`python -m
-pytest host\tests`, 166 tests). This wiki summarizes behavior; the OpenSpec
-specs and `AGENTS.md` are the source of truth for implementation details;
-v0.2.1 known limitations (V6-01 conditional alignment risk and serial RX
-pacing) are documented in the release notes and Host Application page.
+public release is **v0.2.2** (host GUI performance and network diagnostics;
+firmware and protocol v6 wire format unchanged from v0.2.1). Host tests cover
+the Python core, CLI, simulator and offscreen GUI (`python -m pytest
+host\tests`, 181 tests). This wiki summarizes behavior; the OpenSpec specs and
+`AGENTS.md` are the source of truth for implementation details; known
+limitations (V6-01 conditional alignment risk in the v0.2.1 firmware and
+serial RX pacing) are documented in the v0.2.2 release notes and Host
+Application page.

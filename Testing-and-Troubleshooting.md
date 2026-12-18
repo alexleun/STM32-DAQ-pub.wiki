@@ -76,7 +76,9 @@ The AI-assisted workflow and deterministic test hooks are in
 | No SWD probe found | Close any **STLinkUpgrade** window; check `probe.cmd`, JP1/IDD power and target voltage ~3.3 V. |
 | OpenOCD "Infinite eval recursion" | Use `interface/stlink-dap.cfg` via `openocd.cfg` (never HLA `interface/stlink.cfg`). |
 | `DEV_CONNECT_ERR` / `LIBUSB_ERROR_ACCESS` | Probe busy or open dialog owns it; close it, or select the right `-StlinkSn <SN>` with two boards attached. |
-| Board pings but no UDP frames | Do not put a jumper on **D11 / PA7 (`RMII_CRS_DV`)**; check firewall for UDP 5001-5010 and verify host NIC is `192.168.1.106/24`. |
+| Board pings but no UDP frames | Do not put a jumper on **D11 / PA7 (`RMII_CRS_DV`)**; check firewall for UDP 5001-5010 and verify the host NIC is on the board's `/24` (any free address, e.g. `.102` or `.106`). On Windows venvs target the base `python.exe`, not `.venv\Scripts\python.exe`; see [Network Troubleshooting](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/NETWORK_TROUBLESHOOTING.md). |
+| `daq ui` opens but Connect has no reply | Check `ping <board-ip>`, host subnet mask, VPN/route, and the board address field; run `daq info --board <ip>` and check the firewall/security software. |
+| Connect/Start works but `pps=0` | Close the GUI and run `daq info` and `daq monitor --seconds 3`: `stream=off` means Start was not sent; `stream=on` with increasing `tx` but `silent` means inbound UDP is blocked or the board destination is wrong. See Network Troubleshooting. |
 | Host cannot connect in demo/hardware | Only one process may own the UDP data ports (`stm32daq/pidlock.py`); close another `daq ui`/`daq capture` or use another board/window. |
 | B1 press ignored | B1 is **active-high PC13 with external pull-down and no internal pull**; never add a pull-up. |
 | First capture shows one lost sequence | Expected ARP resolution; later gaps are real loss. |

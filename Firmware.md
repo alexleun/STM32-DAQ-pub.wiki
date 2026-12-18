@@ -86,7 +86,7 @@ the consumer index.
 - **Protocol v6 appends the DIO trailer after the analog payload** and covers
   all 1440 payload bytes with the table-driven CRC. Keep the exact 1472-byte
   static assert and host/tools support for v1-v6.
-- **V6-01 conditional alignment risk (v0.2.1 known limitation):** DIO slot
+- **V6-01 conditional alignment risk (v0.2.1 firmware; unchanged in v0.2.2):** DIO slot
   indexing advances on every trigger independently of ADC DMA half acceptance;
   a missed/delayed `SWSTART` can silently misalign analog/DIO or ADC1/ADC3
   frames without a duplicate-half `ADC sync` fault. Normal 36 MHz bench

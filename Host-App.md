@@ -18,17 +18,22 @@ Packaging (portable folder + ZIP):
 python host\packaging\build.py
 ```
 
-Output is `dist\STM32-DAQ-0.2.1-win64\` with `STM32-DAQ.exe`, `daq.exe`,
-`README.txt` and docs. `Demo` in the toolbar runs the in-process simulator, so
+Output is `dist\STM32-DAQ-0.2.2-win64\` with `STM32-DAQ.exe`, `daq.exe`,
+`README.txt` and docs (`HOST_APP.md`, `GUI_PERFORMANCE.md`,
+`NETWORK_TROUBLESHOOTING.md`). `Demo` in the toolbar runs the in-process simulator, so
 the UI works without hardware.
 
 ## Window overview
 
 - **Channel list** with per-board **View** (show/hide in trend and values) and
   **Log** (include in recordings) checkboxes, persisted per board address.
-- **Live trend** (last 5 s, per-pixel min/max downsampling, wheel zoom, drag
-  pan, cursor readout); pause freezes display while acquisition/recording
-  continue.
+- **Live trend** (last 5 s, peak-preserving min/max downsampling with the full
+  50,000-frame history retained in a mirrored no-copy ring, wheel zoom, drag
+  pan, cursor readout); hidden/unchanged curves skip redundant updates, and a
+  manual view that scrolls out of live data automatically resumes follow.
+  Pause freezes display while acquisition/recording continue. See
+  [GUI performance](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/GUI_PERFORMANCE.md)
+  for the before/after benchmark matrix.
 - **Numeric values** panel with default ratiometric voltage, optional
   per-channel scaling/unit/decimals, and temperature in °C with a persisted
   offset.
@@ -62,13 +67,13 @@ v4/v5 captures keep their existing columns and metadata. `meta.json` `counts`
 also includes additive `sync_gaps`, `missing_frames`, `timeline_unknown` and
 `timeline_restarts`, with corresponding timeline events in `events.log`.
 
-### Known limitations (v0.2.1)
+### Known limitations (v0.2.2; firmware unchanged from v0.2.1)
 
 - **V6-01 conditional data-alignment risk:** an ignored/delayed ADC `SWSTART`
   can shift analog/DIO frames without the existing duplicate-half `ADC sync`
   fault; see the repository's `docs/V6_ALIGNMENT_INVESTIGATION.md`. Normal
   36 MHz bench captures are clean; no acquisition-core change was made in
-  v0.2.1.
+  v0.2.1 and the firmware is unchanged in v0.2.2.
 - **UART RX pacing:** the serial console's single-byte interrupt RX with
   blocking echo can drop characters on very fast unpaced scripted writes;
   send at normal terminal pace or pace automated commands (~2 ms/char).
@@ -112,7 +117,7 @@ All commands accept `--board`, `--port` and `--data-port`.
 
 | Command | Purpose |
 |---|---|
-| `daq info` | identity, firmware, channel list, link and stream state |
+| `daq info` | identity, firmware, channel list, link/stream state and full board STATUS counters |
 | `daq check --seconds N` | per-channel min/avg/max/std and ratiometric volts |
 | `daq monitor [--seconds N]` | live packet/frame counters every 2 s |
 | `daq capture --seconds N` | record a session; `--out`, `--run-name`, `--operator`, `--note`, `--channels A0,A2` |
@@ -140,16 +145,25 @@ from 5001 up to 5010).
 
 ## Network check
 
-`Scan` opens the network dialog: adapter list, board scan of the /24, static-IP
-command and firewall rule guidance:
+`Scan` opens the network dialog: adapter list, board scan of the /24, editable
+static-IP command (any free address in the board's `/24`) and firewall rule
+guidance:
 
 1. Connect a board directly with an Ethernet cable (no DHCP).
-2. Set the wired adapter to `192.168.1.106/24` (`host-ip.cmd` or the dialog).
-3. Allow inbound UDP 5001-5010 for the executable (one rule covers all boards).
+2. Set the wired adapter to any free address in `192.168.1.0/24`, for example
+   `192.168.1.102/24` or `192.168.1.106/24` (`host-ip.cmd` or the dialog).
+3. Allow inbound UDP 5001-5010 for the **real** Python process image (one rule
+   covers all boards). On Windows a venv's `.venv\Scripts\python.exe` is a
+   redirector: the firewall rule must target the base interpreter
+   (`sys._base_executable`, e.g. `C:\Python311\python.exe`). The dialog's
+   firewall command now generates that path.
 4. Scan, connect, start; status shows `phy=up` and packet rate.
 
 The dialog separates three common failures: no reply at all, control replies
-but no data (firewall), and host adapter on the wrong subnet.
+but no data (firewall), and host adapter on the wrong subnet. See
+[docs/NETWORK_TROUBLESHOOTING.md](https://github.com/alexleun/STM32-DAQ-pub/blob/main/docs/NETWORK_TROUBLESHOOTING.md)
+for the step-by-step guide, `daq info`/`daq monitor` diagnostics, and the venv
+firewall fix.
 
 ## Regenerate documentation screenshots
 
